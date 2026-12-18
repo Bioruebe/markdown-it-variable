@@ -21,9 +21,9 @@ import MarkdownItVariable from "markdown-it-variable";
 const md = new MarkdownIt().use(MarkdownItVariable, options);
 
 // CommonJS
-const markdownIt = require("markdown-it");
+const MarkdownIt = require("markdown-it");
 const markdownItVariable = require("markdown-it-variable");
-const md = markdownIt().use(markdownItVariable);
+const md = new MarkdownIt().use(markdownItVariable);
 ```
 
 ### Syntax
