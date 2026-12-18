@@ -1,5 +1,13 @@
-import type MarkdownIt from "markdown-it";
+import type MarkdownItConstructor from "markdown-it";
 import type { Renderer, StateBlock, StateInline, Token } from "markdown-it";
+
+// Derived from the default export to support both markdown-it 15's own types and @types/markdown-it 14,
+// which have no common way to import the instance type
+type MarkdownIt = InstanceType<typeof MarkdownItConstructor>;
+
+type Variable = { tokens: Token[]; refs: boolean };
+type VariableEnv = { variables?: Record<string, Variable> };
+type VariableMeta = { name: string };
 
 
 const MARKER_START = 0x7B;
@@ -56,15 +64,16 @@ function parseVariableDef(state: StateBlock, startLine: number, _endLine: number
 
 	pos += 2;
 	let variableName = state.md.utils.unescapeAll(state.src.slice(variableStart, variableEnd));
-	if (state.env.variables && state.env.variables[variableName]) return false; // Variable already defined
+	const env = state.env as VariableEnv;
+	if (env.variables && env.variables[variableName]) return false; // Variable already defined
 
 	if (!silent) {
-		if (!state.env.variables) state.env.variables = {};
+		if (!env.variables) env.variables = {};
 
 		const children: Token[] = [];
 		state.md.inline.parse(variableContent, state.md, state.env, children);
 
-		state.env.variables[variableName] = {
+		env.variables[variableName] = {
 			tokens: children,
 			refs: false
 		};
@@ -86,7 +95,8 @@ function parseVariableRef(state: StateInline, silent: boolean) {
 
 	// {{ var }}
 	// ^^ Require opening markers
-	if (!state.env.variables) return false;
+	const variables = (state.env as VariableEnv).variables;
+	if (!variables) return false;
 	if (state.src.charCodeAt(start) !== MARKER_START) return false;
 	if (state.src.charCodeAt(start + 1) !== MARKER_START) return false;
 	let pos = start + 2;
@@ -119,12 +129,12 @@ function parseVariableRef(state: StateInline, silent: boolean) {
 	if (state.src.charCodeAt(pos + 1) !== MARKER_END) return false;
 
 	let variableName = state.src.slice(variableStart, variableEnd);
-	if (!state.env.variables[variableName]) return false;
-	state.env.variables[variableName].refs = true;
+	if (!variables[variableName]) return false;
+	variables[variableName].refs = true;
 
 	if (!silent) {
 		let token = state.push("variable", "", 0);
-		token.children = state.env.variables[variableName].tokens;
+		token.children = variables[variableName].tokens;
 	}
 
 	state.pos = pos + 2;
@@ -152,7 +162,7 @@ function renderVariable(tokens: Token[], idx: number, options: any, env: any, se
 
 function renderVariableDefinition(tokens: Token[], idx: number, _options: any, env: any, _self: Renderer) {
 	let token = tokens[idx];
-	let variable = env.variables[token.meta.name];
+	let variable = env.variables[(token.meta as VariableMeta).name];
 
 	return variable && variable.refs > 0? token.content: "<p>" + token.markup + "</p>\n";
 }
